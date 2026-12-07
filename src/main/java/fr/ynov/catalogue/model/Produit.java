@@ -1,9 +1,16 @@
 package fr.ynov.catalogue.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 @Entity
 public class Produit {
@@ -12,36 +19,57 @@ public class Produit {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(nullable = false)
     private String nomProduit;
-    private String reference;
-    private double prix_unitaire;
-    private double prixAchat;
-    private int stock;
-    private String categorie;
-    private String dateCreation;
-    private int statutCode; // 1 = en vente, 2 = epuise, 3 = retire du catalogue
 
-    public Produit() {
+    @Column(nullable = false, unique = true)
+    private String reference;
+
+    // BigDecimal plutot que double : pas d'erreur d'arrondi sur des montants
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal prixUnitaire;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal prixAchat;
+
+    @Column(nullable = false)
+    private int stock;
+
+    private String categorie;
+
+    // Vraie date (format ISO 8601 en JSON) au lieu d'une chaine "01/09/2026 09h00"
+    @Column(nullable = false, updatable = false)
+    private LocalDateTime dateCreation;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private StatutProduit statut;
+
+    protected Produit() {
+        // requis par JPA
     }
 
-    public Produit(String nomProduit, String reference, double prix_unitaire, double prixAchat, int stock,
-                   String categorie, String dateCreation, int statutCode) {
+    public Produit(String nomProduit, String reference, BigDecimal prixUnitaire, BigDecimal prixAchat,
+                   int stock, String categorie, StatutProduit statut) {
         this.nomProduit = nomProduit;
         this.reference = reference;
-        this.prix_unitaire = prix_unitaire;
+        this.prixUnitaire = prixUnitaire;
         this.prixAchat = prixAchat;
         this.stock = stock;
         this.categorie = categorie;
-        this.dateCreation = dateCreation;
-        this.statutCode = statutCode;
+        this.statut = statut;
+    }
+
+    /** La date de creation est fixee par le serveur, jamais par le client. */
+    @PrePersist
+    void avantCreation() {
+        if (dateCreation == null) {
+            dateCreation = LocalDateTime.now();
+        }
     }
 
     public Long getId() {
         return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
     }
 
     public String getNomProduit() {
@@ -60,19 +88,19 @@ public class Produit {
         this.reference = reference;
     }
 
-    public double getPrix_unitaire() {
-        return prix_unitaire;
+    public BigDecimal getPrixUnitaire() {
+        return prixUnitaire;
     }
 
-    public void setPrix_unitaire(double prix_unitaire) {
-        this.prix_unitaire = prix_unitaire;
+    public void setPrixUnitaire(BigDecimal prixUnitaire) {
+        this.prixUnitaire = prixUnitaire;
     }
 
-    public double getPrixAchat() {
+    public BigDecimal getPrixAchat() {
         return prixAchat;
     }
 
-    public void setPrixAchat(double prixAchat) {
+    public void setPrixAchat(BigDecimal prixAchat) {
         this.prixAchat = prixAchat;
     }
 
@@ -92,19 +120,15 @@ public class Produit {
         this.categorie = categorie;
     }
 
-    public String getDateCreation() {
+    public LocalDateTime getDateCreation() {
         return dateCreation;
     }
 
-    public void setDateCreation(String dateCreation) {
-        this.dateCreation = dateCreation;
+    public StatutProduit getStatut() {
+        return statut;
     }
 
-    public int getStatutCode() {
-        return statutCode;
-    }
-
-    public void setStatutCode(int statutCode) {
-        this.statutCode = statutCode;
+    public void setStatut(StatutProduit statut) {
+        this.statut = statut;
     }
 }
