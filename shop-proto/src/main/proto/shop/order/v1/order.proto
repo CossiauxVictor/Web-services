@@ -1,0 +1,88 @@
+syntax = "proto3";
+
+package shop.order.v1;
+
+import "google/protobuf/timestamp.proto";
+import "shop/common/v1/common.proto";
+
+option java_multiple_files = true;
+option java_package = "fr.ynov.shop.order.v1";
+option java_outer_classname = "OrderProto";
+
+// Prise de commandes. S'appuie sur CatalogService et InventoryService.
+//
+// Quand l'erreur vient d'un autre service, le code d'origine est conserve et le service en cause
+// est indique dans la description ("[catalog-service] ...") et dans la metadonnee "x-error-source".
+service OrderService {
+  // Verifie les produits, reserve le stock (tout ou rien) et calcule les montants.
+  // Erreurs : INVALID_ARGUMENT (commande vide, quantite <= 0...), NOT_FOUND (produit inconnu),
+  // FAILED_PRECONDITION (stock insuffisant), UNAVAILABLE / DEADLINE_EXCEEDED (service indisponible ou lent).
+  rpc CreateOrder(CreateOrderRequest) returns (CreateOrderResponse);
+
+  // Erreurs : INVALID_ARGUMENT si l'identifiant est vide, NOT_FOUND s'il est inconnu.
+  rpc GetOrder(GetOrderRequest) returns (GetOrderResponse);
+
+  // Commandes en lot : chaque commande recue produit immediatement un resultat, dans l'ordre.
+  // Une commande en echec donne un resultat "error" et n'interrompt pas le flux.
+  rpc PlaceOrders(stream PlaceOrdersRequest) returns (stream PlaceOrdersResponse);
+}
+
+enum OrderStatus {
+  ORDER_STATUS_UNSPECIFIED = 0;
+  // Produits verifies et stock reserve.
+  ORDER_STATUS_CONFIRMED = 1;
+}
+
+message OrderItem {
+  string sku = 1;
+  int32 quantity = 2;
+}
+
+message OrderLine {
+  string sku = 1;
+  string product_name = 2;
+  int32 quantity = 3;
+  shop.common.v1.Money unit_price = 4;
+  shop.common.v1.Money line_total = 5;
+  string reservation_id = 6;
+}
+
+message Order {
+  string id = 1;
+  string customer_id = 2;
+  repeated OrderLine lines = 3;
+  shop.common.v1.Money total = 4;
+  OrderStatus status = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message CreateOrderRequest {
+  string customer_id = 1;
+  repeated OrderItem items = 2;
+}
+
+message CreateOrderResponse {
+  Order order = 1;
+}
+
+message GetOrderRequest {
+  string order_id = 1;
+}
+
+message GetOrderResponse {
+  Order order = 1;
+}
+
+message PlaceOrdersRequest {
+  // Identifiant libre choisi par le client, recopie dans la reponse correspondante.
+  string correlation_id = 1;
+  CreateOrderRequest order = 2;
+}
+
+message PlaceOrdersResponse {
+  string correlation_id = 1;
+  oneof result {
+    Order order = 2;
+    shop.common.v1.Error error = 3;
+  }
+}

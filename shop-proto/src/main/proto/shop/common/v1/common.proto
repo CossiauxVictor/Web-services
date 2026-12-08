@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+// Types partages par les trois services.
+package shop.common.v1;
+
+option java_multiple_files = true;
+option java_package = "fr.ynov.shop.common.v1";
+option java_outer_classname = "CommonProto";
+
+// Montant monetaire en unites mineures (centimes pour l'euro).
+// Pas de float/double : 0.1 + 0.2 != 0.3, on ne veut pas d'arrondi sur un prix.
+// Exemple : 32,90 EUR -> { currency_code: "EUR", amount_minor: 3290 }
+message Money {
+  // Code devise ISO 4217 ("EUR").
+  string currency_code = 1;
+  // Montant en centimes.
+  int64 amount_minor = 2;
+}
+
+// Erreur renvoyee dans un message (et non comme statut de l'appel),
+// utilisee quand un flux doit continuer malgre l'echec d'un element.
+message Error {
+  // Nom du code de statut gRPC (ex : "NOT_FOUND", "FAILED_PRECONDITION").
+  string code = 1;
+  // Message lisible.
+  string message = 2;
+  // Service a l'origine de l'erreur (ex : "catalog-service").
+  string source = 3;
+}
